@@ -20,6 +20,8 @@ public class ValueFunction(BlobContainerClient container, ILogger<ValueFunction>
         [HttpTrigger(AuthorizationLevel.Function, "get", "post", Route = "value")] HttpRequest request,
         CancellationToken cancellationToken)
     {
+        logger.LogInformation("Handling {Method} /api/value for container '{Container}'", request.Method, container.Name);
+
         var blob = container.GetBlobClient(BlobName);
 
         try
@@ -31,20 +33,25 @@ public class ValueFunction(BlobContainerClient container, ILogger<ValueFunction>
 
                 if (string.IsNullOrWhiteSpace(newValue))
                 {
+                    logger.LogWarning("POST /api/value rejected: empty request body");
                     return new BadRequestObjectResult(new { error = "Send the new value in the request body." });
                 }
 
                 await blob.UploadAsync(BinaryData.FromString(newValue), overwrite: true, cancellationToken);
+                logger.LogInformation("Updated blob '{Blob}' ({Length} chars)", BlobName, newValue.Length);
 
                 return new OkObjectResult(new { value = newValue });
             }
 
             var content = await blob.DownloadContentAsync(cancellationToken);
+            var storedValue = content.Value.Content.ToString();
+            logger.LogInformation("Read blob '{Blob}' ({Length} chars)", BlobName, storedValue.Length);
 
-            return new OkObjectResult(new { value = content.Value.Content.ToString() });
+            return new OkObjectResult(new { value = storedValue });
         }
         catch (RequestFailedException ex) when (ex.ErrorCode == "BlobNotFound")
         {
+            logger.LogWarning("Blob '{Blob}' does not exist yet", BlobName);
             return new NotFoundObjectResult(new { error = "No value stored yet. Send a POST first." });
         }
         catch (RequestFailedException ex) when (ex.Status == StatusCodes.Status403Forbidden)
