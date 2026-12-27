@@ -42,3 +42,17 @@ terraform.rc
 # Optional: ignore plan files saved before destroying Terraform configuration
 # Uncomment the line below if you want to ignore planout files.
 # planout
+
+# Terraform plan files (can contain secrets)
+tfplan
+*.tfplan
+
+# Function build output and local settings
+bin/
+obj/
+src/function/publish/
+src/function/app.zip
+local.settings.json
+
+# Visual Studio local cache
+.vs/
